@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Last Z 綠松石與黑曜石每日決策計算器</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    input[type=number]::-webkit-inner-spin-button,
+    input[type=number]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type=number] {
+      -moz-appearance: textfield;
+    }
+    .card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 14px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+    }
+    .input-field {
+      width: 100%;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 0.5rem 0.7rem;
+      font-size: 0.92rem;
+      color: #0f172a;
+      background-color: #ffffff;
+      transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .input-field:focus {
+      outline: none;
+      border-color: #0d9488;
+      box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.12);
+    }
+    .tab-btn {
+      transition: all 0.15s ease;
+    }
+    .tab-active {
+      background-color: #ffffff;
+      color: #0f172a;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+      border-color: #e2e8f0;
+    }
+    .tab-inactive {
+      color: #64748b;
+      border-color: transparent;
+    }
+    .tab-inactive:hover {
+      color: #334155;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased flex flex-col">
+
+  <!-- Toast notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden transition-all duration-200 bg-slate-900 text-white text-sm px-4 py-2.5 rounded-xl shadow-lg">
+    已複製到剪貼簿
+  </div>
+
+  <div class="max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8 flex-1">
+
+    <!-- Header & Account Switcher -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
+      <div>
+        <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-slate-900">
+          Last Z 綠松石與黑曜石每日決策計算器
+        </h1>
+        <p class="text-xs sm:text-sm text-slate-500 mt-1">
+          分享版 | 內建 Lv.1-30 祭壇與工坊產量表 | 支援 4 座工坊、專精抗性、K/M 輸入與自動存檔
+        </p>
+      </div>
+
+      <div class="flex items-center gap-2 self-start sm:self-auto">
+        <div class="inline-flex p-1 bg-slate-200/70 rounded-xl border border-slate-200/80">
+          <button id="tab-main" data-account="main" class="tab-btn tab-active px-4 py-1.5 rounded-lg text-sm font-medium border">
+            主帳
+          </button>
+          <button id="tab-alt" data-account="alt" class="tab-btn tab-inactive px-4 py-1.5 rounded-lg text-sm font-medium border">
+            分帳
+          </button>
+        </div>
+        <button id="btn-rename" type="button" title="重新命名目前帳號" class="p-2 text-slate-500 hover:text-slate-800 hover:bg-slate-200/60 rounded-lg transition-colors text-xs font-medium">
+          改名
+        </button>
+      </div>
+    </header>
+
+    <!-- Header Disclaimer -->
+    <div class="mb-6 px-4 py-2.5 rounded-xl bg-slate-100 border border-slate-200 text-xs text-slate-600 leading-relaxed">
+      免責聲明：工坊與祭壇 Lv.1-30 對照表僅供參考，實際以遊戲內為準；若未開專精請勿勾選；所有資料僅存於各自瀏覽器本機（localStorage），不會上傳或共用。
+    </div>
+
+    <!-- Main Two-Column Layout -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- Left Column: Inputs -->
+      <div class="lg:col-span-7 space-y-5">
+
+        <!-- Section 1: Time -->
+        <section class="card p-4 sm:p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h2 class="text-sm font-semibold text-slate-800">1. 重置與時間基準</h2>
+            <span id="live-clock-badge" class="text-xs text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">
+              目前時間載入中...
+            </span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1" for="resetTime">每日重置時間 (預設 10:00)</label>
+              <input type="time" id="resetTime" class="input-field" value="10:00">
+            </div>
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label class="block text-xs font-medium text-slate-600" for="customNow">模擬現在時間 (留空則用即時)</label>
+                <button id="btn-clear-now" type="button" class="text-xs text-teal-600 hover:text-teal-700 hidden">恢復即時</button>
+              </div>
+              <input type="datetime-local" id="customNow" class="input-field">
+            </div>
+          </div>
+        </section>
+
+        <!-- Section 2: Altar & Resistance -->
+        <section class="card p-4 sm:p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h2 class="text-sm font-semibold text-slate-800">2. 祭壇等級與抗性門檻</h2>
+            <span id="total-res-badge" class="text-xs font-semibold text-slate-700 bg-slate-100 border border-slate-200 px-2.5 py-1 rounded-full">
+              總抗性: 60
+            </span>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-4">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1" for="altarLevel">目前祭壇等級</label>
+              <select id="altarLevel" class="input-field"></select>
+              <p id="preview-altarRes" class="text-xs text-slate-400 mt-1">抗性 +60</p>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1" for="altarObsCost">升下一級所需黑曜石</label>
+              <input type="text" id="altarObsCost" class="input-field" placeholder="例如 121K">
+              <p id="preview-altarObsCost" class="text-xs text-slate-400 mt-1">= 0</p>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1" for="altarTurqCost">升下一級所需綠松石</label>
+              <input type="text" id="altarTurqCost" class="input-field" placeholder="例如 1.02M">
+              <p id="preview-altarTurqCost" class="text-xs text-slate-400 mt-1">= 0</p>
+            </div>
+          </div>
+
+          <!-- Resistance Breakdown & Spec Checkbox -->
+          <div class="pt-3 border-t border-slate-100 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <label class="inline-flex items-center gap-2 text-xs font-medium text-slate-700 cursor-pointer select-none">
+                <input type="checkbox" id="wsSpecRes" class="rounded border-slate-300 text-teal-600 focus:ring-teal-500 w-4 h-4">
+                已點專精 (綠松石工坊每級 +5 抗性)
+              </label>
+              <span id="res-breakdown-text" class="text-xs text-slate-500">
+                祭壇 60 + 工坊專精 0 + 其他 0 = 60
+              </span>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1" for="extraRes">其他 / 手動抗性加成</label>
+                <input type="number" id="extraRes" class="input-field" placeholder="輸入數值">
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1" for="nextResReq">下一級怪所需抗性</label>
+                <input type="number" id="nextResReq" class="input-field" placeholder="例如 1825">
+              </div>
+              <div>
+                <label class="block text-xs font-medium text-slate-600 mb-1" for="nextMonsterDrop">下一級怪單隻黑曜石</label>
+                <input type="text" id="nextMonsterDrop" class="input-field" placeholder="例如 14949">
+                <p id="preview-nextMonsterDrop" class="text-xs text-slate-400 mt-1">= 0</p>
+              </div>
+            </div>
+            <p id="res-gap-hint" class="text-xs text-slate-500">填入下一級怪物所需抗性與掉落可顯示門檻分析。</p>
+          </div>
+        </section>
+
+        <!-- Section 3: Turquoise Workshops (4 Slots) -->
+        <section class="card p-4 sm:p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <h2 class="text-sm font-semibold text-slate-800">3. 綠松石工坊 (4 座) 與資源</h2>
+            <span id="total-hourly-badge" class="text-xs font-semibold text-teal-700 bg-teal-50 border border-teal-100 px-2.5 py-1 rounded-full">
+              總產能: 0 / h
+            </span>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1" for="wsLevel1">工坊 1 等級</label>
+              <select id="wsLevel1" class="input-field"></select>
+              <p id="preview-ws1" class="text-xs text-slate-400 mt-1">0 / h</p>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1" for="wsLevel2">工坊 2 等級</label>
+              <select id="wsLevel2" class="input-field"></select>
+              <p id="preview-ws2" class="text-xs text-slate-400 mt-1">0 / h</p>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1" for="wsLevel3">工坊 3 等級</label>
+              <select id="wsLevel3" class="input-field"></select>
+              <p id="preview-ws3" class="text-xs text-slate-400 mt-1">0 / h</p>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1" for="wsLevel4">工坊 4 (課金/未開填0)</label>
+              <select id="wsLevel4" class="input-field"></select>
+              <p id="preview-ws4" class="text-xs text-slate-400 mt-1">0 / h</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-4">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1" for="wsCost1">最低級工坊升下一級黑曜石</label>
+              <input type="text" id="wsCost1" class="input-field" placeholder="例如 129K">
+              <p id="preview-wsCost1" class="text-xs text-slate-400 mt-1">= 0</p>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1" for="wsCost2">次低級工坊升下一級黑曜石</label>
+              <input type="text" id="wsCost2" class="input-field" placeholder="例如 181K">
+              <p id="preview-wsCost2" class="text-xs text-slate-400 mt-1">= 0</p>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-slate-100 mb-4">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1" for="currentTurq">目前持有綠松石</label>
+              <input type="text" id="currentTurq" class="input-field" placeholder="例如 283.8K">
+              <p id="preview-currentTurq" class="text-xs text-slate-400 mt-1">= 0</p>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1" for="currentObs">目前持有黑曜石</label>
+              <input type="text" id="currentObs" class="input-field" placeholder="例如 196.6K">
+              <p id="preview-currentObs" class="text-xs text-slate-400 mt-1">= 0</p>
+            </div>
+          </div>
+
+          <!-- Speedups -->
+          <div class="pt-3 border-t border-slate-100">
+            <div class="flex items-center justify-between mb-2">
+              <span class="text-xs font-medium text-slate-600">預計使用的加速 / 資源包綠松石</span>
+              <span id="boost-total-preview" class="text-xs font-medium text-slate-700">合計 +0</span>
+            </div>
+            <div class="grid grid-cols-3 gap-3">
+              <div>
+                <label class="block text-[11px] text-slate-500 mb-1" for="boostCount">剩餘加速次數</label>
+                <input type="number" id="boostCount" class="input-field" min="0" placeholder="0">
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-500 mb-1" for="boostPer">單次獲得量</label>
+                <input type="text" id="boostPer" class="input-field" placeholder="例如 28857">
+              </div>
+              <div>
+                <label class="block text-[11px] text-slate-500 mb-1" for="boostExtra">額外資源包</label>
+                <input type="text" id="boostExtra" class="input-field" placeholder="0">
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Section 4: Hunting -->
+        <section class="card p-4 sm:p-5">
+          <h2 class="text-sm font-semibold text-slate-800 mb-3">4. 今日打怪黑曜石</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1" for="attacksLeft">今日剩餘打怪次數 (預設 30)</label>
+              <input type="number" id="attacksLeft" class="input-field" min="0" max="30" placeholder="30">
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-600 mb-1" for="monsterDrop">目前單隻怪物黑曜石獎勵</label>
+              <input type="text" id="monsterDrop" class="input-field" placeholder="例如 14029">
+              <p id="preview-monsterDrop" class="text-xs text-slate-400 mt-1">= 0</p>
+            </div>
+          </div>
+        </section>
+
+      </div>
+
+      <!-- Right Column: Sticky Decision Dashboard -->
+      <div class="lg:col-span-5 lg:sticky lg:top-6 space-y-5">
+
+        <!-- Action Recommendation Card -->
+        <div id="decision-card" class="card p-5 border-l-4 border-l-slate-300">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <span id="decision-badge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+              等待輸入
+            </span>
+            <span id="res-alert-badge" class="hidden inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200">
+              抗性門檻警告
+            </span>
+          </div>
+          <h2 id="decision-title" class="text-lg font-bold text-slate-900 mt-2">請填入左側遊戲數值</h2>
+          <p id="decision-summary" class="text-sm text-slate-600 mt-2 leading-relaxed">輸入目前工坊等級、祭壇升級需求與資源量後，右側會自動計算最佳行動路線。</p>
+
+          <ul id="decision-steps" class="mt-4 space-y-2 text-sm text-slate-700 border-t border-slate-100 pt-3"></ul>
+
+          <!-- Workshop Upgrade Simulator -->
+          <div class="mt-4 pt-3 border-t border-slate-100">
+            <div class="flex items-center justify-between gap-2 mb-2">
+              <span class="text-xs font-medium text-slate-600">套用工坊升級模擬</span>
+              <span id="sim-gain-label" class="text-xs text-teal-700 font-medium">+0 / h</span>
+            </div>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" data-sim="0" class="sim-btn px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-900 bg-slate-900 text-white transition-colors">
+                不升級
+              </button>
+              <button type="button" data-sim="1" class="sim-btn px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors">
+                升 1 座
+              </button>
+              <button type="button" data-sim="2" class="sim-btn px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors">
+                升 2 座
+              </button>
+            </div>
+            <p id="sim-detail-text" class="text-[11px] text-slate-400 mt-1.5">目前以實際等級計算。</p>
+          </div>
+
+          <div class="mt-4 flex items-center gap-2">
+            <button id="btn-copy-plan" type="button" class="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium transition-colors">
+              複製今日計畫文字
+            </button>
+            <button id="btn-reset-defaults" type="button" title="清空此帳號並回到空白預設值" class="px-3 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-600 text-xs font-medium transition-colors">
+              重置
+            </button>
+          </div>
+        </div>
+
+        <!-- Key Metrics Card -->
+        <div class="card p-5 space-y-4">
+          <h3 class="text-sm font-semibold text-slate-800">關鍵數據總覽</h3>
+
+          <div class="space-y-2 pb-3 border-b border-slate-100">
+            <div class="flex justify-between text-sm">
+              <span class="text-slate-500">距下次重置剩餘時間</span>
+              <span id="stat-time-left" class="font-semibold text-slate-900">—</span>
+            </div>
+            <div class="flex justify-between text-sm">
+              <span class="text-slate-500">綠松石缺口 (扣加速前)</span>
+              <span id="stat-turq-gap" class="font-medium text-slate-900">—</span>
+            </div>
+            <div class="flex justify-between text-sm">
+              <span class="text-slate-500">扣除加速後剩餘缺口</span>
+              <span id="stat-turq-gap-boost" class="font-semibold text-slate-900">—</span>
+            </div>
+            <div class="flex justify-between text-sm">
+              <span class="text-slate-500">重置前自然產出</span>
+              <span id="stat-turq-natural" class="font-medium text-slate-900">—</span>
+            </div>
+            <div class="flex justify-between text-sm">
+              <span class="text-slate-500">重置時預估總量 (含加速)</span>
+              <span id="stat-turq-projected" class="font-semibold text-teal-700">—</span>
+            </div>
+            <div class="flex justify-between text-sm items-baseline">
+              <span class="text-slate-500">預計達標時間 (含加速)</span>
+              <span id="stat-eta" class="font-semibold text-slate-900 text-right">—</span>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex justify-between text-sm">
+              <span class="text-slate-500">今日剩餘打怪可獲黑曜石</span>
+              <span id="stat-obs-monster" class="font-medium text-slate-900">—</span>
+            </div>
+            <div class="flex justify-between text-sm">
+              <span class="text-slate-500">今日黑曜石總可動用</span>
+              <span id="stat-obs-total" class="font-semibold text-slate-900">—</span>
+            </div>
+            <div class="flex justify-between text-sm">
+              <span class="text-slate-500">保留祭壇後剩餘黑曜石</span>
+              <span id="stat-obs-surplus" class="font-semibold text-slate-900">—</span>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer Disclaimer -->
+  <footer class="max-w-6xl w-full mx-auto px-4 sm:px-6 pb-8 pt-2">
+    <p class="text-xs text-slate-400 text-center leading-relaxed border-t border-slate-200 pt-4">
+      工坊與祭壇 Lv.1-30 對照表僅供參考，實際以遊戲內為準；若未開專精請勿勾選；所有資料僅存於各自瀏覽器本機（localStorage），不會上傳或共用。
+    </p>
+  </footer>
+
+  <!-- Rename Modal -->
+  <div id="rename-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/40 px-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-xl w-full max-w-sm p-5">
+      <h3 class="text-base font-semibold text-slate-900 mb-3">重新命名帳號分頁</h3>
+      <input type="text" id="rename-input" class="input-field mb-4" maxlength="12" placeholder="輸入帳號名稱">
+      <div class="flex justify-end gap-2">
+        <button id="btn-rename-cancel" type="button" class="px-4 py-2 text-sm text-slate-600 hover:bg-slate-100 rounded-lg">取消</button>
+        <button id="btn-rename-save" type="button" class="px-4 py-2 text-sm font-medium bg-slate-900 text-white hover:bg-slate-800 rounded-lg">儲存</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'lastz_turq_obs_share_v1';
+
+      // Built-in Lv.1-30 lookup tables
+      const ALTAR_TABLE = {
+        1: 60, 2: 120, 3: 180, 4: 280, 5: 380,
+        6: 480, 7: 580, 8: 680, 9: 780, 10: 880,
+        11: 1000, 12: 1160, 13: 1320, 14: 1480, 15: 1640,
+        16: 1800, 17: 1960, 18: 2140, 19: 2320, 20: 2500,
+        21: 2680, 22: 2860, 23: 3040, 24: 3220, 25: 3400,
+        26: 3580, 27: 3760, 28: 3940, 29: 4120, 30: 4320
+      };
+
+      const WORKSHOP_TABLE = {
+        0: 0,
+        1: 410, 2: 760, 3: 1170, 4: 1560, 5: 1940,
+        6: 2330, 7: 2720, 8: 3110, 9: 3500, 10: 3890,
+        11: 4280, 12: 4660, 13: 5060, 14: 5450, 15: 5830,
+        16: 6220, 17: 6610, 18: 7000, 19: 7390, 20: 7780,
+        21: 8160, 22: 8550, 23: 8950, 24: 9330, 25: 9720,
+        26: 10110, 27: 10490, 28: 10890, 29: 11280, 30: 11660
+      };
+
+      function createBlankAccount(label) {
+        return {
+          label,
+          resetTime: '10:00',
+          customNow: '',
+          altarLevel: 1,
+          altarObsCost: '',
+          altarTurqCost: '',
+          wsSpecRes: false,
+          extraRes: '',
+          nextResReq: '',
+          nextMonsterDrop: '',
+          wsLevel1: 0,
+          wsLevel2: 0,
+          wsLevel3: 0,
+          wsLevel4: 0,
+          wsCost1: '',
+          wsCost2: '',
+          currentTurq: '',
+          currentObs: '',
+          boostCount: '',
+          boostPer: '',
+          boostExtra: '',
+          attacksLeft: 30,
+          monsterDrop: ''
+        };
+      }
+
+      const DEFAULT_DATA = {
+        activeAccount: 'main',
+        accounts: {
+          main: createBlankAccount('主帳'),
+          alt: createBlankAccount('分帳')
+        }
+      };
+
+      let state = loadState();
+      let simUpgrades = 0;
+      let lastPlanText = '';
+
+      function initDropdowns() {
+        const altarSel = document.getElementById('altarLevel');
+        for (let lv = 1; lv <= 30; lv++) {
+          const opt = document.createElement('option');
+          opt.value = lv;
+          opt.textContent = `Lv.${lv} (+${ALTAR_TABLE[lv]} 抗性)`;
+          altarSel.appendChild(opt);
+        }
+
+        ['wsLevel1', 'wsLevel2', 'wsLevel3', 'wsLevel4'].forEach(id => {
+          const sel = document.getElementById(id);
+          for (let lv = 0; lv <= 30; lv++) {
+            const opt = document.createElement('option');
+            opt.value = lv;
+            opt.textContent = lv === 0 ? '0 級 (未擁有)' : `Lv.${lv} (${WORKSHOP_TABLE[lv]}/h)`;
+            sel.appendChild(opt);
+          }
+        });
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return JSON.parse(JSON.stringify(DEFAULT_DATA));
+          const parsed = JSON.parse(raw);
+          return {
+            activeAccount: parsed.activeAccount === 'alt' ? 'alt' : 'main',
+            accounts: {
+              main: Object.assign(createBlankAccount('主帳'), parsed.accounts?.main || {}),
+              alt: Object.assign(createBlankAccount('分帳'), parsed.accounts?.alt || {})
+            }
+          };
+        } catch (e) {
+          return JSON.parse(JSON.stringify(DEFAULT_DATA));
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch (e) {}
+      }
+
+      function parseKM(value) {
+        if (value === null || value === undefined) return 0;
+        const cleaned = String(value).trim().replace(/,/g, '').toLowerCase();
+        if (!cleaned) return 0;
+        const match = cleaned.match(/^(-?\d+(\.\d+)?)\s*([km])?$/);
+        if (!match) {
+          const fallback = parseFloat(cleaned);
+          return Number.isFinite(fallback) ? Math.max(0, fallback) : 0;
+        }
+        let num = parseFloat(match[1]);
+        const unit = match[3];
+        if (unit === 'k') num *= 1000;
+        if (unit === 'm') num *= 1000000;
+        return Number.isFinite(num) ? Math.max(0, num) : 0;
+      }
+
+      function fmtInt(num) {
+        return Math.round(num).toLocaleString('en-US');
+      }
+
+      function fmtShort(num) {
+        const abs = Math.abs(num);
+        const sign = num < 0 ? '-' : '';
+        if (abs >= 1000000) return sign + (abs / 1000000).toFixed(2).replace(/\.?0+$/, '') + 'M';
+        if (abs >= 1000) return sign + (abs / 1000).toFixed(1).replace(/\.0$/, '') + 'K';
+        return sign + Math.round(abs).toString();
+      }
+
+      function fmtDuration(hoursFloat) {
+        if (hoursFloat <= 0) return '0 分';
+        const totalMinutes = Math.round(hoursFloat * 60);
+        const h = Math.floor(totalMinutes / 60);
+        const m = totalMinutes % 60;
+        if (h === 0) return `${m} 分`;
+        if (m === 0) return `${h} 小時`;
+        return `${h} 小時 ${m} 分`;
+      }
+
+      function fmtDateTime(dateObj) {
+        const mm = String(dateObj.getMonth() + 1).padStart(2, '0');
+        const dd = String(dateObj.getDate()).padStart(2, '0');
+        const hh = String(dateObj.getHours()).padStart(2, '0');
+        const min = String(dateObj.getMinutes()).padStart(2, '0');
+        return `${mm}/${dd} ${hh}:${min}`;
+      }
+
+      function getEffectiveNow(acc) {
+        if (acc.customNow) {
+          const parsed = new Date(acc.customNow);
+          if (!isNaN(parsed.getTime())) return parsed;
+        }
+        return new Date();
+      }
+
+      function getHoursUntilReset(now, resetTimeStr) {
+        const parts = (resetTimeStr || '10:00').split(':');
+        const rh = parseInt(parts[0], 10);
+        const rm = parseInt(parts[1], 10);
+        const reset = new Date(now.getTime());
+        reset.setHours(isNaN(rh) ? 10 : rh, isNaN(rm) ? 0 : rm, 0, 0);
+        if (reset <= now) {
+          reset.setDate(reset.getDate() + 1);
+        }
+        return {
+          hours: (reset.getTime() - now.getTime()) / (1000 * 60 * 60),
+          resetDate: reset
+        };
+      }
+
+      function simulateLowestWorkshops(levels, count) {
+        const owned = levels
+          .map((lv, idx) => ({ idx: idx + 1, lv: Number(lv) || 0 }))
+          .filter(item => item.lv > 0 && item.lv < 30);
+
+        let totalGain = 0;
+        const upgrades = [];
+        for (let i = 0; i < count; i++) {
+          if (owned.length === 0) break;
+          owned.sort((a, b) => a.lv - b.lv);
+          const target = owned[0];
+          const fromLv = target.lv;
+          const toLv = fromLv + 1;
+          const delta = (WORKSHOP_TABLE[toLv] || 0) - (WORKSHOP_TABLE[fromLv] || 0);
+          totalGain += delta;
+          upgrades.push({ idx: target.idx, fromLv, toLv, delta });
+          target.lv = toLv;
+          if (target.lv >= 30) owned.shift();
+        }
+        return { totalGain, upgrades };
+      }
+
+      const FIELD_IDS = [
+        'resetTime', 'customNow',
+        'altarLevel', 'altarObsCost', 'altarTurqCost',
+        'wsSpecRes', 'extraRes', 'nextResReq', 'nextMonsterDrop',
+        'wsLevel1', 'wsLevel2', 'wsLevel3', 'wsLevel4',
+        'wsCost1', 'wsCost2',
+        'currentTurq', 'currentObs',
+        'boostCount', 'boostPer', 'boostExtra',
+        'attacksLeft', 'monsterDrop'
+      ];
+
+      function populateForm() {
+        const acc = state.accounts[state.activeAccount];
+        FIELD_IDS.forEach(id => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          if (el.type === 'checkbox') {
+            el.checked = Boolean(acc[id]);
+          } else {
+            el.value = acc[id] ?? '';
+          }
+        });
+        document.getElementById('tab-main').textContent = state.accounts.main.label;
+        document.getElementById('tab-alt').textContent = state.accounts.alt.label;
+
+        const isMain = state.activeAccount === 'main';
+        document.getElementById('tab-main').className = `tab-btn px-4 py-1.5 rounded-lg text-sm font-medium border ${isMain ? 'tab-active' : 'tab-inactive'}`;
+        document.getElementById('tab-alt').className = `tab-btn px-4 py-1.5 rounded-lg text-sm font-medium border ${!isMain ? 'tab-active' : 'tab-inactive'}`;
+        document.getElementById('btn-clear-now').classList.toggle('hidden', !acc.customNow);
+        calculateAndRender();
+      }
+
+      function readFormIntoState() {
+        const acc = state.accounts[state.activeAccount];
+        FIELD_IDS.forEach(id => {
+          const el = document.getElementById(id);
+          if (!el) return;
+          if (el.type === 'checkbox') {
+            acc[id] = el.checked;
+          } else if (el.tagName === 'SELECT') {
+            acc[id] = Number(el.value) || 0;
+          } else {
+            acc[id] = el.value;
+          }
+        });
+        document.getElementById('btn-clear-now').classList.toggle('hidden', !acc.customNow);
+        saveState();
+        calculateAndRender();
+      }
+
+      function updateKMPreviews(acc) {
+        const kmFields = ['altarObsCost', 'altarTurqCost', 'wsCost1', 'wsCost2', 'currentTurq', 'currentObs', 'monsterDrop', 'nextMonsterDrop'];
+        kmFields.forEach(id => {
+          const el = document.getElementById(`preview-${id}`);
+          if (el) el.textContent = `= ${fmtInt(parseKM(acc[id]))}`;
+        });
+      }
+
+      function calculateAndRender() {
+        const acc = state.accounts[state.activeAccount];
+        updateKMPreviews(acc);
+
+        const now = getEffectiveNow(acc);
+        document.getElementById('live-clock-badge').textContent =
+          (acc.customNow ? '模擬時間: ' : '目前時間: ') + fmtDateTime(now);
+
+        const { hours: hoursLeft, resetDate } = getHoursUntilReset(now, acc.resetTime);
+
+        const altarLv = Math.max(1, Math.min(30, Number(acc.altarLevel) || 1));
+        const altarRes = ALTAR_TABLE[altarLv] || 0;
+        const nextAltarRes = altarLv < 30 ? ALTAR_TABLE[altarLv + 1] : altarRes;
+        const altarResDelta = nextAltarRes - altarRes;
+        document.getElementById('preview-altarRes').textContent =
+          altarLv < 30 ? `抗性 +${altarRes} (升下級 +${altarResDelta})` : `抗性 +${altarRes} (已滿級)`;
+
+        const wsLevels = [
+          Number(acc.wsLevel1) || 0,
+          Number(acc.wsLevel2) || 0,
+          Number(acc.wsLevel3) || 0,
+          Number(acc.wsLevel4) || 0
+        ];
+        wsLevels.forEach((lv, i) => {
+          document.getElementById(`preview-ws${i + 1}`).textContent =
+            lv === 0 ? '0 / h (未擁有)' : `${fmtInt(WORKSHOP_TABLE[lv] || 0)} / h`;
+        });
+
+        const baseHourly = wsLevels.reduce((sum, lv) => sum + (WORKSHOP_TABLE[lv] || 0), 0);
+        const simResult = simulateLowestWorkshops(wsLevels, simUpgrades);
+        const effectiveHourly = baseHourly + simResult.totalGain;
+
+        document.getElementById('total-hourly-badge').textContent =
+          simUpgrades > 0 && simResult.totalGain > 0
+            ? `總產能: ${fmtInt(baseHourly)} → ${fmtInt(effectiveHourly)} / h`
+            : `總產能: ${fmtInt(baseHourly)} / h`;
+
+        document.getElementById('sim-gain-label').textContent =
+          simResult.totalGain > 0 ? `+${fmtInt(simResult.totalGain)} / h` : '+0 / h';
+
+        const simDetailEl = document.getElementById('sim-detail-text');
+        if (simUpgrades === 0 || simResult.upgrades.length === 0) {
+          simDetailEl.textContent = baseHourly === 0 && simUpgrades > 0
+            ? '請先設定至少一座工坊等級 (1-29 級) 再模擬升級。'
+            : '目前以實際等級計算。';
+        } else {
+          const desc = simResult.upgrades.map(u => `工坊${u.idx} Lv.${u.fromLv}→${u.toLv} (+${u.delta}/h)`).join('、');
+          const resBonus = acc.wsSpecRes ? `，專精抗性額外 +${simResult.upgrades.length * 5}` : '';
+          simDetailEl.textContent = `模擬: ${desc}${resBonus}`;
+        }
+
+        const wsLevelSum = wsLevels.reduce((s, lv) => s + lv, 0);
+        const wsSpecBonus = acc.wsSpecRes ? wsLevelSum * 5 : 0;
+        const extraRes = Number(acc.extraRes) || 0;
+        const totalRes = altarRes + wsSpecBonus + extraRes;
+
+        document.getElementById('total-res-badge').textContent = `總抗性: ${fmtInt(totalRes)}`;
+        document.getElementById('res-breakdown-text').textContent =
+          `祭壇 ${altarRes} + 工坊專精 ${wsSpecBonus} + 其他 ${extraRes} = ${totalRes}`;
+
+        const nextResReq = Number(acc.nextResReq) || 0;
+        const monsterDrop = parseKM(acc.monsterDrop);
+        const nextMonsterDrop = parseKM(acc.nextMonsterDrop);
+        const dropGain = Math.max(0, nextMonsterDrop - monsterDrop);
+        const resGap = nextResReq - totalRes;
+        const altarCrossesThreshold = nextResReq > 0 && resGap > 0 && altarResDelta >= resGap;
+        const wsCanHelpCross = acc.wsSpecRes && nextResReq > 0 && resGap > 0 && resGap <= 5;
+
+        const resHintEl = document.getElementById('res-gap-hint');
+        if (nextResReq > 0) {
+          if (resGap <= 0) {
+            resHintEl.textContent = `目前總抗性 (${totalRes}) 已達下一級怪物門檻 (${nextResReq})。`;
+          } else if (altarCrossesThreshold) {
+            resHintEl.textContent = `還差 ${resGap} 抗性！祭壇升到 Lv.${altarLv + 1} (+${altarResDelta}) 即可跨過門檻，每隻多 ${fmtInt(dropGain)} 黑曜石 (一天 30 次多 ${fmtInt(dropGain * 30)})。`;
+          } else if (wsCanHelpCross) {
+            resHintEl.textContent = `只差 ${resGap} 抗性！因已點專精，升 1 座工坊 (+5 抗性) 就能直接達標。`;
+          } else {
+            resHintEl.textContent = `還差 ${resGap} 抗性 (祭壇升下級 +${altarResDelta}，升完仍差 ${resGap - altarResDelta})。升上去後每隻多 ${fmtInt(dropGain)} 黑曜石。`;
+          }
+        } else {
+          resHintEl.textContent = '填入下一級怪物所需抗性與掉落可顯示門檻分析。';
+        }
+
+        const currentTurq = parseKM(acc.currentTurq);
+        const altarTurqCost = parseKM(acc.altarTurqCost);
+        const boostCount = Math.max(0, Number(acc.boostCount) || 0);
+        const boostPer = parseKM(acc.boostPer);
+        const boostExtra = parseKM(acc.boostExtra);
+        const totalBoost = (boostCount * boostPer) + boostExtra;
+        document.getElementById('boost-total-preview').textContent = `合計 +${fmtInt(totalBoost)}`;
+
+        const turqGapRaw = Math.max(0, altarTurqCost - currentTurq);
+        const turqGapAfterBoost = Math.max(0, turqGapRaw - totalBoost);
+        const naturalUntilReset = effectiveHourly * hoursLeft;
+        const projectedAtReset = currentTurq + totalBoost + naturalUntilReset;
+        const canReachBeforeReset = altarTurqCost > 0 && projectedAtReset >= altarTurqCost;
+        const hoursToTarget = effectiveHourly > 0 ? (turqGapAfterBoost / effectiveHourly) : Infinity;
+        const etaDate = Number.isFinite(hoursToTarget) ? new Date(now.getTime() + hoursToTarget * 3600 * 1000) : null;
+
+        const currentObs = parseKM(acc.currentObs);
+        const altarObsCost = parseKM(acc.altarObsCost);
+        const attacksLeft = acc.attacksLeft === '' ? 30 : Math.max(0, Math.min(30, Number(acc.attacksLeft) || 0));
+        const obsFromMonsters = attacksLeft * monsterDrop;
+        const totalObsToday = currentObs + obsFromMonsters;
+        const obsSurplusAfterAltar = totalObsToday - altarObsCost;
+
+        const wsCost1 = parseKM(acc.wsCost1);
+        const wsCost2 = parseKM(acc.wsCost2);
+
+        const nextTwoUpgrades = simulateLowestWorkshops(wsLevels, 2).upgrades;
+        const firstWsTip = nextTwoUpgrades[0] ? `工坊${nextTwoUpgrades[0].idx} Lv.${nextTwoUpgrades[0].fromLv}→${nextTwoUpgrades[0].toLv} (+${nextTwoUpgrades[0].delta}/h)` : '最低級工坊';
+        const secondWsTip = nextTwoUpgrades[1] ? `工坊${nextTwoUpgrades[1].idx} Lv.${nextTwoUpgrades[1].fromLv}→${nextTwoUpgrades[1].toLv} (+${nextTwoUpgrades[1].delta}/h)` : '次低級工坊';
+
+        document.getElementById('stat-time-left').textContent = `${fmtDuration(hoursLeft)} (${fmtDateTime(resetDate)} 重置)`;
+        document.getElementById('stat-turq-gap').textContent = altarTurqCost > 0 ? `${fmtInt(turqGapRaw)} (${fmtShort(turqGapRaw)})` : '—';
+        document.getElementById('stat-turq-gap-boost').textContent = altarTurqCost > 0 ? `${fmtInt(turqGapAfterBoost)} (${fmtShort(turqGapAfterBoost)})` : '—';
+        document.getElementById('stat-turq-natural').textContent = `${fmtInt(naturalUntilReset)} (${fmtShort(naturalUntilReset)})`;
+        document.getElementById('stat-turq-projected').textContent = altarTurqCost > 0
+          ? `${fmtInt(projectedAtReset)} (${canReachBeforeReset ? '已達標' : '差 ' + fmtShort(altarTurqCost - projectedAtReset)})`
+          : fmtInt(projectedAtReset);
+
+        if (altarTurqCost === 0) {
+          document.getElementById('stat-eta').textContent = '—';
+        } else if (turqGapAfterBoost === 0) {
+          document.getElementById('stat-eta').textContent = '現在已達標';
+        } else if (etaDate) {
+          document.getElementById('stat-eta').textContent = `${fmtDateTime(etaDate)} (${fmtDuration(hoursToTarget)})`;
+        } else {
+          document.getElementById('stat-eta').textContent = '無法計算 (產能為 0)';
+        }
+
+        document.getElementById('stat-obs-monster').textContent = `${fmtInt(obsFromMonsters)} (${attacksLeft} 次)`;
+        document.getElementById('stat-obs-total').textContent = `${fmtInt(totalObsToday)} (${fmtShort(totalObsToday)})`;
+        const surplusEl = document.getElementById('stat-obs-surplus');
+        if (altarObsCost === 0) {
+          surplusEl.textContent = '—';
+          surplusEl.className = 'font-semibold text-slate-900';
+        } else {
+          surplusEl.textContent = `${fmtInt(obsSurplusAfterAltar)} (${fmtShort(obsSurplusAfterAltar)})`;
+          surplusEl.className = `font-semibold ${obsSurplusAfterAltar >= 0 ? 'text-teal-700' : 'text-rose-600'}`;
+        }
+
+        const cardEl = document.getElementById('decision-card');
+        const badgeEl = document.getElementById('decision-badge');
+        const resAlertBadge = document.getElementById('res-alert-badge');
+        const titleEl = document.getElementById('decision-title');
+        const summaryEl = document.getElementById('decision-summary');
+        const stepsEl = document.getElementById('decision-steps');
+
+        resAlertBadge.classList.toggle('hidden', !(altarCrossesThreshold || wsCanHelpCross));
+
+        let badgeText = '';
+        let titleText = '';
+        let summaryText = '';
+        let steps = [];
+        let borderColor = 'border-l-slate-300';
+        let badgeClass = 'bg-slate-100 text-slate-600 border-slate-200';
+
+        if (altarTurqCost === 0) {
+          badgeText = '等待輸入';
+          titleText = '請填入左側遊戲數值';
+          summaryText = '輸入祭壇升級所需的綠松石與黑曜石、目前工坊等級及資源量後，右側會自動分析最佳決策。';
+        } else if (turqGapAfterBoost === 0) {
+          if (currentObs >= altarObsCost) {
+            badgeText = '立即升級祭壇';
+            borderColor = 'border-l-teal-600';
+            badgeClass = 'bg-teal-50 text-teal-700 border-teal-100';
+            titleText = '綠松石與黑曜石都夠了，現在直接升祭壇';
+            summaryText = `升完祭壇後你還剩 ${fmtShort(currentObs - altarObsCost)} 黑曜石 (加今日打怪總餘裕 ${fmtShort(obsSurplusAfterAltar)})。`;
+            steps.push(`立刻將祭壇升到 Lv.${altarLv + 1} (消耗 ${fmtShort(altarTurqCost)} 綠松石、${fmtShort(altarObsCost)} 黑曜石)。`);
+            if (altarCrossesThreshold) {
+              steps.push(`升完總抗性將達 ${totalRes + altarResDelta}，跨過門檻後改用剩餘 ${attacksLeft} 次打下一級怪。`);
+            }
+            if (wsCost1 > 0 && obsSurplusAfterAltar >= wsCost1) {
+              steps.push(`剩餘黑曜石夠再升 ${firstWsTip} (需 ${fmtShort(wsCost1)})。`);
+            }
+          } else {
+            badgeText = '優先補黑曜石';
+            borderColor = 'border-l-amber-500';
+            badgeClass = 'bg-amber-50 text-amber-700 border-amber-200';
+            titleText = '綠松石已達標，先把黑曜石打滿升祭壇';
+            summaryText = `當下還差 ${fmtShort(altarObsCost - currentObs)} 黑曜石就能秒升祭壇。`;
+            steps.push(`今日打怪可拿 ${fmtShort(obsFromMonsters)} 黑曜石，打完${obsSurplusAfterAltar >= 0 ? '足夠' : '仍差 ' + fmtShort(Math.abs(obsSurplusAfterAltar))}升祭壇。`);
+            steps.push(`先保留黑曜石不要升工坊，避免卡住祭壇升級。`);
+          }
+        } else if (!canReachBeforeReset) {
+          badgeText = '優先升工坊';
+          borderColor = 'border-l-teal-600';
+          badgeClass = 'bg-teal-50 text-teal-700 border-teal-100';
+          titleText = '重置前存不到祭壇綠松石，黑曜石全拿去升工坊';
+          summaryText = `就算含加速，明天 ${acc.resetTime} 重置時仍差 ${fmtShort(altarTurqCost - projectedAtReset)} 綠松石。黑曜石留著不會生利息，不如現在拉高工坊產能${acc.wsSpecRes ? ' (同時加專精抗性)' : ''}。`;
+
+          let remObs = totalObsToday;
+          if (wsCost1 > 0 && currentObs >= wsCost1) {
+            steps.push(`現在立刻升 ${firstWsTip} (花 ${fmtShort(wsCost1)}，當下剩 ${fmtShort(currentObs - wsCost1)}${acc.wsSpecRes ? '，抗性 +5' : ''})。`);
+            remObs -= wsCost1;
+          } else if (wsCost1 > 0 && totalObsToday >= wsCost1) {
+            steps.push(`打完今日 ${attacksLeft} 次怪後，優先升 ${firstWsTip} (需 ${fmtShort(wsCost1)})。`);
+            remObs -= wsCost1;
+          } else if (wsCost1 > 0) {
+            steps.push(`今日打怪完總黑曜石 (${fmtShort(totalObsToday)}) 還不夠升工坊 (${fmtShort(wsCost1)})，先存著等明天。`);
+          }
+
+          if (wsCost2 > 0 && remObs >= wsCost2) {
+            steps.push(`打完怪後還夠升 ${secondWsTip} (再花 ${fmtShort(wsCost2)}，最後剩 ${fmtShort(remObs - wsCost2)} 黑曜石)。`);
+          } else if (wsCost2 > 0 && wsCost1 > 0 && totalObsToday >= wsCost1) {
+            steps.push(`升完第 1 座後剩 ${fmtShort(remObs)} 黑曜石，距第 2 座 (${fmtShort(wsCost2)}) 還差 ${fmtShort(wsCost2 - remObs)}。`);
+          }
+
+          if (attacksLeft > 0) {
+            steps.push(`記得在重置前打完剩餘 ${attacksLeft} 次怪 (+${fmtShort(obsFromMonsters)} 黑曜石)。`);
+          }
+        } else {
+          if (altarCrossesThreshold && obsSurplusAfterAltar < wsCost1) {
+            badgeText = '鎖住黑曜石';
+            borderColor = 'border-l-amber-500';
+            badgeClass = 'bg-amber-50 text-amber-700 border-amber-200';
+            titleText = '綠松石來得及，鎖住黑曜石秒升祭壇過抗性門檻';
+            summaryText = `預計 ${fmtDateTime(etaDate)} 綠松石達標。升到 Lv.${altarLv + 1} 後總抗性將達 ${totalRes + altarResDelta} (剛好跨過 ${nextResReq} 門檻，每隻多 ${fmtInt(dropGain)} 黑曜石)。`;
+            steps.push(`嚴格保留至少 ${fmtShort(altarObsCost)} 黑曜石給祭壇，暫時不要升工坊。`);
+            steps.push(`綠松石達標後秒升祭壇，再用高抗性打剩餘怪。`);
+          } else {
+            badgeText = '預留祭壇 + 餘裕升工坊';
+            borderColor = 'border-l-blue-600';
+            badgeClass = 'bg-blue-50 text-blue-700 border-blue-100';
+            titleText = '先留足祭壇黑曜石，多餘的拿去升工坊';
+            summaryText = `預計 ${fmtDateTime(etaDate)} 綠松石達標。扣除升祭壇所需的 ${fmtShort(altarObsCost)} 黑曜石後，今日還有 ${fmtShort(obsSurplusAfterAltar)} 的餘裕。`;
+            if (wsCost1 > 0 && obsSurplusAfterAltar >= wsCost1) {
+              steps.push(`保留 ${fmtShort(altarObsCost)} 給祭壇，多出來的可直接升 ${firstWsTip} (需 ${fmtShort(wsCost1)})。`);
+              if (wsCost2 > 0 && obsSurplusAfterAltar - wsCost1 >= wsCost2) {
+                steps.push(`升完第 1 座後依然夠升 ${secondWsTip} (需 ${fmtShort(wsCost2)})。`);
+              }
+            } else if (obsSurplusAfterAltar >= 0) {
+              steps.push(`保留 ${fmtShort(altarObsCost)} 給祭壇，剩餘 ${fmtShort(obsSurplusAfterAltar)} 不夠升工坊 (${fmtShort(wsCost1)})，先留著。`);
+            } else {
+              steps.push(`警告：今日黑曜石打完仍差 ${fmtShort(Math.abs(obsSurplusAfterAltar))} 才夠升祭壇，請全數保留。`);
+            }
+          }
+        }
+
+        cardEl.className = `card p-5 border-l-4 ${borderColor}`;
+        badgeEl.className = `inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${badgeClass}`;
+        badgeEl.textContent = badgeText;
+        titleEl.textContent = titleText;
+        summaryEl.textContent = summaryText;
+
+        stepsEl.innerHTML = steps.map(s =>
+          `<li class="flex items-start gap-2"><span class="text-teal-600 font-bold mt-0.5">•</span><span>${s}</span></li>`
+        ).join('');
+
+        lastPlanText = [
+          `【${acc.label}】Last Z 每日升級決策 (${fmtDateTime(now)})`,
+          `• 結論: ${titleText}`,
+          `• 總抗性: ${totalRes} (祭壇 Lv.${altarLv} +${altarRes} / 工坊專精 +${wsSpecBonus} / 其他 +${extraRes})`,
+          `• 綠松石: ${fmtShort(currentTurq)} / ${fmtShort(altarTurqCost)} (產能 ${fmtInt(effectiveHourly)}/h${totalBoost > 0 ? ', 含加速 +' + fmtShort(totalBoost) : ''})`,
+          `• 重置前預估: ${fmtShort(projectedAtReset)} (${canReachBeforeReset ? '可達標' : '差 ' + fmtShort(altarTurqCost - projectedAtReset)})`,
+          `• 預計達標時間: ${altarTurqCost === 0 ? '—' : (turqGapAfterBoost === 0 ? '現在已達標' : (etaDate ? fmtDateTime(etaDate) : '—'))}`,
+          `• 黑曜石: 現有 ${fmtShort(currentObs)} + 剩餘 ${attacksLeft} 次 (${fmtShort(obsFromMonsters)}) = ${fmtShort(totalObsToday)} (扣祭壇剩 ${fmtShort(obsSurplusAfterAltar)})`,
+          ...steps.map(s => `- ${s}`)
+        ].join('\n');
+      }
+
+      FIELD_IDS.forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener('input', readFormIntoState);
+        el.addEventListener('change', readFormIntoState);
+      });
+
+      document.getElementById('btn-clear-now').addEventListener('click', () => {
+        state.accounts[state.activeAccount].customNow = '';
+        document.getElementById('customNow').value = '';
+        saveState();
+        document.getElementById('btn-clear-now').classList.add('hidden');
+        calculateAndRender();
+      });
+
+      document.querySelectorAll('[data-account]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeAccount = btn.getAttribute('data-account');
+          simUpgrades = 0;
+          updateSimButtons();
+          saveState();
+          populateForm();
+        });
+      });
+
+      function updateSimButtons() {
+        document.querySelectorAll('.sim-btn').forEach(btn => {
+          const val = Number(btn.getAttribute('data-sim'));
+          if (val === simUpgrades) {
+            btn.className = 'sim-btn px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-900 bg-slate-900 text-white transition-colors';
+          } else {
+            btn.className = 'sim-btn px-2.5 py-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 transition-colors';
+          }
+        });
+      }
+      document.querySelectorAll('.sim-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          simUpgrades = Number(btn.getAttribute('data-sim'));
+          updateSimButtons();
+          calculateAndRender();
+        });
+      });
+
+      function showToast(msg) {
+        const t = document.getElementById('toast');
+        t.textContent = msg;
+        t.classList.remove('hidden');
+        setTimeout(() => t.classList.add('hidden'), 2200);
+      }
+
+      document.getElementById('btn-copy-plan').addEventListener('click', () => {
+        const ta = document.createElement('textarea');
+        ta.value = lastPlanText;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try {
+          document.execCommand('copy');
+          showToast('已複製今日計畫，可直接貼到 LINE');
+        } catch (e) {
+          showToast('複製失敗，請手動選取');
+        }
+        document.body.removeChild(ta);
+      });
+
+      document.getElementById('btn-reset-defaults').addEventListener('click', () => {
+        const key = state.activeAccount;
+        const currentLabel = state.accounts[key].label;
+        state.accounts[key] = createBlankAccount(currentLabel);
+        simUpgrades = 0;
+        updateSimButtons();
+        saveState();
+        populateForm();
+        showToast(`已清空「${currentLabel}」的數值`);
+      });
+
+      const renameModal = document.getElementById('rename-modal');
+      const renameInput = document.getElementById('rename-input');
+      document.getElementById('btn-rename').addEventListener('click', () => {
+        renameInput.value = state.accounts[state.activeAccount].label;
+        renameModal.classList.remove('hidden');
+        renameModal.classList.add('flex');
+        renameInput.focus();
+      });
+      document.getElementById('btn-rename-cancel').addEventListener('click', () => {
+        renameModal.classList.add('hidden');
+        renameModal.classList.remove('flex');
+      });
+      document.getElementById('btn-rename-save').addEventListener('click', () => {
+        const newName = renameInput.value.trim();
+        if (newName) {
+          state.accounts[state.activeAccount].label = newName;
+          saveState();
+          populateForm();
+        }
+        renameModal.classList.add('hidden');
+        renameModal.classList.remove('flex');
+      });
+
+      initDropdowns();
+      populateForm();
+      setInterval(() => {
+        if (!state.accounts[state.activeAccount].customNow) {
+          calculateAndRender();
+        }
+      }, 60000);
+    })();
+  </script>
+</body>
+</html>
