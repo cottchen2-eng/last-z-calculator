@@ -89,10 +89,28 @@ function cropCanvas(img,x0,y0,x1,y1,scale){
   c.getContext('2d').drawImage(img,x0*img.naturalWidth,y0*img.naturalHeight,(x1-x0)*img.naturalWidth,(y1-y0)*img.naturalHeight,0,0,c.width,c.height);
   return c;
 }
-async function ocr(canvas){
+async function ocr(canvas,whitelist){
   const w=await getWorker();
+  await w.setParameters({tessedit_char_whitelist:whitelist||''});
   const {data}=await w.recognize(canvas);
   return data.text||'';
+}
+// 白字（倒數、座標條）轉黑字白底：亮像素變黑、其餘變白，四周加白邊，OCR 才不會把 1 讀成 4
+function binarize(src,pad){
+  pad=pad||24;
+  const c=document.createElement('canvas');
+  c.width=src.width+pad*2;c.height=src.height+pad*2;
+  const ctx=c.getContext('2d');
+  ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);
+  ctx.drawImage(src,pad,pad);
+  const im=ctx.getImageData(0,0,c.width,c.height),d=im.data;
+  for(let i=0;i<d.length;i+=4){
+    const lum=0.299*d[i]+0.587*d[i+1]+0.114*d[i+2];
+    const v=lum>215?0:255;
+    d[i]=d[i+1]=d[i+2]=v;d[i+3]=255;
+  }
+  ctx.putImageData(im,0,0);
+  return c;
 }
 function parseCoord(text){
   const m=text.match(/X\s*[:：]?\s*(\d{3,4})\D{0,4}Y\s*[:：]?\s*(\d{3,4})/i);
@@ -109,13 +127,24 @@ async function readScreenshot(file){
   const url=URL.createObjectURL(file);
   const img=new Image();
   await new Promise((res,rej)=>{img.onload=res;img.onerror=rej;img.src=url;});
-  // 座標條在畫面中段
-  let coord=parseCoord(await ocr(cropCanvas(img,0,0.38,1,0.62,1)));
-  if(!coord) coord=parseCoord(await ocr(cropCanvas(img,0,0.25,1,0.75,1)));
-  // 左上蛇圖示下方倒數
-  let cd=parseCountdown(await ocr(cropCanvas(img,0,0.225,0.13,0.252,3)));
-  if(!cd) cd=parseCountdown(await ocr(cropCanvas(img,0,0.21,0.15,0.26,3)));
-  return {url,cd,coord};
+  // 座標條在畫面中段：放大裁切，原圖與二值化雙路辨識互相對照，不一致就標記請使用者檢查
+  let coord=null,coordCheck=false;
+  for(const [y0,y1] of [[0.38,0.62],[0.25,0.75]]){
+    const crop=cropCanvas(img,0,y0,1,y1,2);
+    const a=parseCoord(await ocr(crop,'XYxy0123456789:'));
+    const b=parseCoord(await ocr(binarize(crop),'XYxy0123456789:'));
+    if(a&&b){
+      coord=a;
+      coordCheck=(a.x!==b.x||a.y!==b.y);
+      break;
+    }
+    if(a||b){coord=a||b;break;}
+  }
+  // 左上蛇圖示下方倒數：二值化＋白邊＋只認數字
+  let cd=parseCountdown(await ocr(binarize(cropCanvas(img,0,0.225,0.13,0.252,3)),'0123456789:'));
+  if(!cd) cd=parseCountdown(await ocr(binarize(cropCanvas(img,0,0.21,0.15,0.26,3)),'0123456789:'));
+  if(!cd) cd=parseCountdown(await ocr(cropCanvas(img,0,0.21,0.15,0.26,3),'0123456789:'));
+  return {url,cd,coord,coordCheck};
 }
 function addRow(data){
   data=data||{};
@@ -127,8 +156,8 @@ function addRow(data){
     <div class="fields">
       <label class="check">倒數 分（請確認）<input class="mm" inputmode="numeric" value="${data.cd?data.cd.mm:''}" placeholder="05"></label>
       <label class="check">倒數 秒（請確認）<input class="ss" inputmode="numeric" value="${data.cd?String(data.cd.ss).padStart(2,'0'):''}" placeholder="48"></label>
-      <label>X<input class="x" inputmode="numeric" value="${data.coord?data.coord.x:''}" placeholder="1414"></label>
-      <label>Y<input class="y" inputmode="numeric" value="${data.coord?data.coord.y:''}" placeholder="423"></label>
+      <label class="${data.coordCheck?'check':''}">X${data.coordCheck?'（請確認）':''}<input class="x" inputmode="numeric" value="${data.coord?data.coord.x:''}" placeholder="1414"></label>
+      <label class="${data.coordCheck?'check':''}">Y${data.coordCheck?'（請確認）':''}<input class="y" inputmode="numeric" value="${data.coord?data.coord.y:''}" placeholder="423"></label>
     </div>
     <button class="del" type="button">✕</button>
    </div>`;
