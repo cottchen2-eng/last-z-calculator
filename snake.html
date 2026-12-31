@@ -174,10 +174,11 @@ function predict(pts){
     let num=0,den=0;
     xs.forEach((x,i)=>{num+=(x-mx)*(vals[i]-my);den+=(x-mx)*(x-mx);});
     const s=num/den;
-    return {slope:s,at:my-s*mx+s*t0};
+    return {slope:s,intercept:my-s*mx,at:my-s*mx+s*t0};
   }
   const fx=fit(pts.map(p=>p.x)),fy=fit(pts.map(p=>p.y));
-  return {x:Math.round(fx.at),y:Math.round(fy.at),vx:fx.slope,vy:fy.slope,
+  const maxRes=Math.max(...pts.map(p=>Math.hypot(p.x-(fx.intercept+fx.slope*(t0-p.t)),p.y-(fy.intercept+fy.slope*(t0-p.t)))));
+  return {x:Math.round(fx.at),y:Math.round(fy.at),vx:fx.slope,vy:fy.slope,maxRes,
           baseline:t0-pts[pts.length-1].t,remaining:pts[pts.length-1].t,pts};
 }
 $('#calc').onclick=()=>{
@@ -196,6 +197,7 @@ $('#calc').onclick=()=>{
     `蛇速約 ${speed.toFixed(2)} 格/秒（X ${p.vx>=0?'+':''}${p.vx.toFixed(2)}、Y ${p.vy>=0?'+':''}${p.vy.toFixed(2)}）\n`+
     `量測間隔 ${p.baseline} 秒，最後一張剩 ${Math.floor(p.remaining/60)}:${String(p.remaining%60).padStart(2,'0')}`;
   let warn='';
+  if(p.maxRes>8) warn+='⚠️ 有一組數字跟其他組對不起來（偏了約 '+Math.round(p.maxRes)+' 格），多半是辨識讀錯一位，請逐組檢查倒數和座標再算。\n';
   if(p.baseline<60) warn+='⚠️ 量測間隔不到 60 秒，誤差會被放大，建議再補一張截圖修正。\n';
   else if(p.baseline<120) warn+='量測間隔偏短，有空再補一張會更準。\n';
   if(p.remaining>p.baseline*2) warn+='⚠️ 剩餘時間是量測間隔的兩倍以上，預測範圍較大，接近破土時再補圖。';
