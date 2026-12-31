@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>上古巨蟒破土預測</title>
+<style>
+  :root{--bg:#14181d;--card:#1e242c;--line:#333d49;--txt:#eef2f6;--mut:#9fb0c0;--acc:#ffb02e;--ok:#3ecf6e;--warn:#ffcf4d;--bad:#ff6b5e}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font-family:-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;padding:16px 14px 48px}
+  .wrap{max-width:560px;margin:0 auto}
+  h1{font-size:24px;margin:4px 0 2px}
+  .sub{color:var(--mut);font-size:14px;line-height:1.55;margin-bottom:16px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+  .upload{display:block;border:2px dashed var(--line);border-radius:14px;padding:26px 16px;text-align:center;cursor:pointer;background:var(--card)}
+  .upload:active{border-color:var(--acc)}
+  .upload b{font-size:18px;color:var(--acc)}
+  .upload span{display:block;color:var(--mut);font-size:13px;margin-top:6px;line-height:1.5}
+  input[type=file]{display:none}
+  #status{color:var(--mut);font-size:14px;min-height:20px;margin:10px 2px}
+  .row{display:flex;gap:10px;align-items:flex-start}
+  .thumb{width:54px;height:96px;object-fit:cover;border-radius:8px;border:1px solid var(--line);flex:none;background:#000;cursor:zoom-in}
+  #lightbox{display:none;position:fixed;inset:0;background:rgba(0,0,0,.94);z-index:99;overflow:auto;-webkit-overflow-scrolling:touch}
+  #lightbox img{display:block;width:100%;height:auto}
+  #lightbox .close{position:fixed;top:14px;right:14px;background:rgba(30,36,44,.9);color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:10px 16px;font-size:16px;z-index:100}
+  .fields{flex:1;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  label{font-size:12px;color:var(--mut);display:block}
+  label input{width:100%;margin-top:3px;background:#12161b;border:1px solid var(--line);color:var(--txt);border-radius:9px;padding:10px 8px;font-size:19px;text-align:center}
+  label.check input{border-color:var(--warn)}
+  label.check{color:var(--warn)}
+  .del{flex:none;background:none;border:1px solid var(--line);color:var(--mut);border-radius:9px;padding:8px 10px;font-size:15px}
+  .rowcard{margin-bottom:12px}
+  button.act{width:100%;border:0;border-radius:12px;padding:15px;font-size:18px;font-weight:700;cursor:pointer}
+  #calc{background:var(--acc);color:#231600}
+  #addRow{background:none;border:1px solid var(--line);color:var(--txt);margin-bottom:12px;font-weight:400;font-size:15px;padding:12px}
+  #result{display:none;text-align:center}
+  #coord{font-size:38px;font-weight:800;letter-spacing:1px;margin:6px 0}
+  #detail{color:var(--mut);font-size:14px;line-height:1.7;white-space:pre-line}
+  #warn{color:var(--warn);font-size:14px;line-height:1.6;margin-top:8px;white-space:pre-line}
+  #copy{background:var(--ok);color:#06280f;margin-top:14px}
+  .danger{color:var(--bad);font-size:14px;margin-top:12px;line-height:1.6}
+  .note{color:var(--mut);font-size:13px;line-height:1.7}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🐍 上古巨蟒破土預測</h1>
+  <div class="sub">截圖前先點一下 <b>???</b> 本身，讓座標條顯示出來。隔約 2 分鐘再截一張，兩張一起上傳。截圖只在你的手機瀏覽器裡辨識，不會上傳到任何地方。</div>
+
+  <label class="upload" for="files">
+    <b>📷 上傳截圖</b>
+    <span>可一次選多張；之後補圖再上傳一張即可<br>自動讀出倒數與座標，你只需檢查數字</span>
+  </label>
+  <input type="file" id="files" accept="image/*" multiple>
+  <div id="status"></div>
+
+  <div id="rows"></div>
+  <button class="act" id="addRow" type="button">＋ 手動加一組</button>
+  <button class="act" id="calc" type="button">計算破土座標</button>
+
+  <div class="card" id="result">
+    <div style="color:var(--mut)">預計破土</div>
+    <div id="coord"></div>
+    <div id="detail"></div>
+    <div id="warn"></div>
+    <div class="danger">⚠️ 破土點往外約一座總部間距內，總部會被撞飛，請提前遷走或開護盾。</div>
+    <button class="act" id="copy" type="button">複製座標（貼聯盟聊天）</button>
+  </div>
+
+  <div class="note">
+    公式：速度＝兩次座標差÷倒數差；破土點＝最後座標＋速度×剩餘秒數。3 張以上自動用全部點迴歸修正。<br>
+    每場蛇的速度與方向都不同，不能套用上一場。量測間隔越長越準，建議至少 120 秒；間隔太短時，點選格差幾格就會被放大。
+  </div>
+</div>
+
+<div id="lightbox"><button class="close" type="button">✕ 關閉</button><img id="lightboxImg" alt="上傳的截圖"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+let lastPrediction=null, workerPromise=null;
+
+function getWorker(){
+  if(!workerPromise) workerPromise=Tesseract.createWorker('eng');
+  return workerPromise;
+}
+function cropCanvas(img,x0,y0,x1,y1,scale){
+  const c=document.createElement('canvas');
+  c.width=Math.round((x1-x0)*img.naturalWidth*scale);
+  c.height=Math.round((y1-y0)*img.naturalHeight*scale);
+  c.getContext('2d').drawImage(img,x0*img.naturalWidth,y0*img.naturalHeight,(x1-x0)*img.naturalWidth,(y1-y0)*img.naturalHeight,0,0,c.width,c.height);
+  return c;
+}
+async function ocr(canvas){
+  const w=await getWorker();
+  const {data}=await w.recognize(canvas);
+  return data.text||'';
+}
+function parseCoord(text){
+  const m=text.match(/X\s*[:：]?\s*(\d{3,4})\D{0,4}Y\s*[:：]?\s*(\d{3,4})/i);
+  return m?{x:+m[1],y:+m[2]}:null;
+}
+function parseCountdown(text){
+  const m=text.match(/(\d{1,2})\s*[:：]\s*(\d{2})/);
+  if(!m) return null;
+  const mm=+m[1],ss=+m[2];
+  if(mm>15||ss>59) return null;
+  return {mm,ss};
+}
+async function readScreenshot(file){
+  const url=URL.createObjectURL(file);
+  const img=new Image();
+  await new Promise((res,rej)=>{img.onload=res;img.onerror=rej;img.src=url;});
+  // 座標條在畫面中段
+  let coord=parseCoord(await ocr(cropCanvas(img,0,0.38,1,0.62,1)));
+  if(!coord) coord=parseCoord(await ocr(cropCanvas(img,0,0.25,1,0.75,1)));
+  // 左上蛇圖示下方倒數
+  let cd=parseCountdown(await ocr(cropCanvas(img,0,0.225,0.13,0.252,3)));
+  if(!cd) cd=parseCountdown(await ocr(cropCanvas(img,0,0.21,0.15,0.26,3)));
+  return {url,cd,coord};
+}
+function addRow(data){
+  data=data||{};
+  const div=document.createElement('div');
+  div.className='card rowcard';
+  div.innerHTML=`
+   <div class="row">
+    ${data.url?`<img class="thumb" src="${data.url}">`:''}
+    <div class="fields">
+      <label class="check">倒數 分（請確認）<input class="mm" inputmode="numeric" value="${data.cd?data.cd.mm:''}" placeholder="05"></label>
+      <label class="check">倒數 秒（請確認）<input class="ss" inputmode="numeric" value="${data.cd?String(data.cd.ss).padStart(2,'0'):''}" placeholder="48"></label>
+      <label>X<input class="x" inputmode="numeric" value="${data.coord?data.coord.x:''}" placeholder="1414"></label>
+      <label>Y<input class="y" inputmode="numeric" value="${data.coord?data.coord.y:''}" placeholder="423"></label>
+    </div>
+    <button class="del" type="button">✕</button>
+   </div>`;
+  div.querySelector('.del').onclick=()=>div.remove();
+  const thumb=div.querySelector('.thumb');
+  if(thumb) thumb.onclick=()=>{
+    $('#lightboxImg').src=data.url;
+    $('#lightbox').style.display='block';
+    $('#lightbox').scrollTop=0;
+  };
+  $('#rows').appendChild(div);
+  return div;
+}
+$('#files').addEventListener('change',async e=>{
+  const files=[...e.target.files];
+  e.target.value='';
+  for(let i=0;i<files.length;i++){
+    $('#status').textContent=`辨識中 ${i+1}/${files.length}…（第一次要載入辨識引擎，稍等）`;
+    try{
+      const r=await readScreenshot(files[i]);
+      addRow(r);
+      if(!r.coord||!r.cd) $('#status').textContent='有一張沒讀完整，缺的數字請手動補上。';
+    }catch(err){
+      addRow({});
+      $('#status').textContent='辨識失敗，請手動填這組數字。';
+    }
+  }
+  $('#status').textContent='辨識完成，請檢查倒數數字對不對，再按計算。';
+});
+$('#addRow').onclick=()=>addRow({});
+
+function predict(pts){
+  // pts: [{t:剩餘秒,x,y}] 依 t 由大到小
+  pts=[...pts].sort((a,b)=>b.t-a.t);
+  const t0=pts[0].t;
+  const xs=pts.map(p=>t0-p.t); // 經過秒數
+  function fit(vals){
+    if(pts.length===2){
+      const s=(vals[1]-vals[0])/(xs[1]-xs[0]);
+      return {slope:s,at:vals[0]+s*t0};
+    }
+    const n=pts.length,mx=xs.reduce((a,b)=>a+b)/n,my=vals.reduce((a,b)=>a+b)/n;
+    let num=0,den=0;
+    xs.forEach((x,i)=>{num+=(x-mx)*(vals[i]-my);den+=(x-mx)*(x-mx);});
+    const s=num/den;
+    return {slope:s,at:my-s*mx+s*t0};
+  }
+  const fx=fit(pts.map(p=>p.x)),fy=fit(pts.map(p=>p.y));
+  return {x:Math.round(fx.at),y:Math.round(fy.at),vx:fx.slope,vy:fy.slope,
+          baseline:t0-pts[pts.length-1].t,remaining:pts[pts.length-1].t,pts};
+}
+$('#calc').onclick=()=>{
+  const pts=[];
+  document.querySelectorAll('.rowcard').forEach(r=>{
+    const mm=+r.querySelector('.mm').value,ss=+r.querySelector('.ss').value;
+    const x=+r.querySelector('.x').value,y=+r.querySelector('.y').value;
+    if(x&&y&&(mm||ss)) pts.push({t:mm*60+ss,x,y});
+  });
+  if(pts.length<2){$('#status').textContent='至少需要兩組完整的倒數＋座標。';return;}
+  const p=predict(pts);
+  lastPrediction=p;
+  const speed=Math.hypot(p.vx,p.vy);
+  $('#coord').textContent=`X:${p.x}　Y:${p.y}`;
+  $('#detail').textContent=
+    `蛇速約 ${speed.toFixed(2)} 格/秒（X ${p.vx>=0?'+':''}${p.vx.toFixed(2)}、Y ${p.vy>=0?'+':''}${p.vy.toFixed(2)}）\n`+
+    `量測間隔 ${p.baseline} 秒，最後一張剩 ${Math.floor(p.remaining/60)}:${String(p.remaining%60).padStart(2,'0')}`;
+  let warn='';
+  if(p.baseline<60) warn+='⚠️ 量測間隔不到 60 秒，誤差會被放大，建議再補一張截圖修正。\n';
+  else if(p.baseline<120) warn+='量測間隔偏短，有空再補一張會更準。\n';
+  if(p.remaining>p.baseline*2) warn+='⚠️ 剩餘時間是量測間隔的兩倍以上，預測範圍較大，接近破土時再補圖。';
+  $('#warn').textContent=warn;
+  $('#result').style.display='block';
+  $('#result').scrollIntoView({behavior:'smooth'});
+};
+$('#copy').onclick=async()=>{
+  if(!lastPrediction) return;
+  const p=lastPrediction;
+  const text=`上古巨蟒預計破土 X:${p.x} Y:${p.y}，破土點外約一座總部間距內會被撞飛，請提前遷走或開護盾`;
+  try{await navigator.clipboard.writeText(text);$('#copy').textContent='已複製 ✓';}
+  catch(e){prompt('複製這段：',text);}
+  setTimeout(()=>$('#copy').textContent='複製座標（貼聯盟聊天）',2000);
+};
+$('#lightbox').onclick=()=>{$('#lightbox').style.display='none';};
+</script>
+</body>
+</html>
