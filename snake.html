@@ -38,7 +38,6 @@
   #detail{color:var(--mut);font-size:14px;line-height:1.7;white-space:pre-line}
   #warn{color:var(--warn);font-size:14px;line-height:1.6;margin-top:8px;white-space:pre-line}
   #copy{background:var(--ok);color:#06280f;margin-top:14px}
-  .danger{color:var(--bad);font-size:14px;margin-top:12px;line-height:1.6}
   .note{color:var(--mut);font-size:13px;line-height:1.7}
 </style>
 </head>
@@ -63,7 +62,6 @@
     <div id="coord"></div>
     <div id="detail"></div>
     <div id="warn"></div>
-    <div class="danger">⚠️ 破土點往外約一座總部間距內，總部會被撞飛，請提前遷走或開護盾。</div>
     <button class="act" id="copy" type="button">複製座標（貼聯盟聊天）</button>
   </div>
 
@@ -208,7 +206,7 @@ $('#calc').onclick=()=>{
 $('#copy').onclick=async()=>{
   if(!lastPrediction) return;
   const p=lastPrediction;
-  const text=`上古巨蟒預計破土 X:${p.x} Y:${p.y}，破土點外約一座總部間距內會被撞飛，請提前遷走或開護盾`;
+  const text=`上古巨蟒預計破土 X:${p.x} Y:${p.y}`;
   try{await navigator.clipboard.writeText(text);$('#copy').textContent='已複製 ✓';}
   catch(e){prompt('複製這段：',text);}
   setTimeout(()=>$('#copy').textContent='複製座標（貼聯盟聊天）',2000);
